@@ -16,8 +16,16 @@ import java.util.*;
 public class RealEstateCommand implements CommandExecutor {
     private static final int PAGE_SIZE = 8;
 
-    private final RealEstateManager manager = new RealEstateManager();
+    private final RealEstateManager manager;
     private final Map<UUID, Long> lastViewUse = new HashMap<>();
+
+    public RealEstateCommand() {
+        this(new RealEstateManager());
+    }
+
+    RealEstateCommand(RealEstateManager manager) {
+        this.manager = manager;
+    }
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
@@ -32,6 +40,11 @@ public class RealEstateCommand implements CommandExecutor {
         }
 
         if (args[0].equalsIgnoreCase("list")) {
+            if (!player.hasPermission("realestate.list")) {
+                player.sendMessage(ChatColor.RED + "You do not have permission to list real estate.");
+                return true;
+            }
+
             String townFilter = null;
             int page = 1;
 
@@ -78,6 +91,11 @@ public class RealEstateCommand implements CommandExecutor {
         }
 
         if (args[0].equalsIgnoreCase("view")) {
+            if (!player.hasPermission("realestate.view")) {
+                player.sendMessage(ChatColor.RED + "You do not have permission to view real estate.");
+                return true;
+            }
+
             if (args.length < 2 || !isInteger(args[1])) {
                 player.sendMessage(ChatColor.RED + "Usage: /realestate view <listingId>");
                 return true;
@@ -96,7 +114,8 @@ public class RealEstateCommand implements CommandExecutor {
                 return true;
             }
 
-            if (policy.cooldownSeconds > 0 && !player.hasPermission("realestate.bypasscooldown")) {
+            boolean cooldownActive = policy.cooldownSeconds > 0 && !player.hasPermission("realestate.bypasscooldown");
+            if (cooldownActive) {
                 long now = System.currentTimeMillis();
                 long last = lastViewUse.getOrDefault(player.getUniqueId(), 0L);
                 long waitMs = (policy.cooldownSeconds * 1000L) - (now - last);
@@ -105,7 +124,6 @@ public class RealEstateCommand implements CommandExecutor {
                     player.sendMessage(ChatColor.RED + "You must wait " + waitSeconds + "s before using /realestate view again.");
                     return true;
                 }
-                lastViewUse.put(player.getUniqueId(), now);
             }
 
             Location target = manager.resolveTeleportLocation(listing);
@@ -114,7 +132,15 @@ public class RealEstateCommand implements CommandExecutor {
                 return true;
             }
 
-            player.teleport(target);
+            if (!player.teleport(target)) {
+                player.sendMessage(ChatColor.RED + "Teleport was cancelled.");
+                return true;
+            }
+
+            if (cooldownActive) {
+                lastViewUse.put(player.getUniqueId(), System.currentTimeMillis());
+            }
+
             player.sendMessage(ChatColor.GOLD + "Viewing listing #" + id + ChatColor.GRAY + " in " + ChatColor.AQUA + listing.townName());
             return true;
         }
