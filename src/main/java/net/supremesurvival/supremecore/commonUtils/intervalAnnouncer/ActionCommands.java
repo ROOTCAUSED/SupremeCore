@@ -129,7 +129,8 @@ public class ActionCommands implements CommandExecutor {
     }
 
     private boolean stop(CommandSender s) {
-        if (IntervalAnnouncer.iTask == null) {
+        boolean hasActiveTimed = IntervalAnnouncer.sending != null && !IntervalAnnouncer.sending.isEmpty();
+        if (IntervalAnnouncer.iTask == null && !hasActiveTimed) {
             this.sms(s, "&cThere is no auto announcement currently running!");
         } else {
             this.announcer.disable();

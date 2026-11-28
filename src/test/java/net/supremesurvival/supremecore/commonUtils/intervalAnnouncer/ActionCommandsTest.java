@@ -90,4 +90,21 @@ class ActionCommandsTest {
         assertNull(IntervalAnnouncer.iTask);
         assertTrue(IntervalAnnouncer.sending.isEmpty());
     }
+
+    @Test
+    void stopCommandCancelsTimedTasksEvenWhenPeriodicTaskIsNull() {
+        IntervalAnnouncer.iTask = null;
+        PlayerMsgTask trackedTask = mock(PlayerMsgTask.class);
+        IntervalAnnouncer.sending = new java.util.HashMap<>();
+        IntervalAnnouncer.sending.put("Alex", trackedTask);
+
+        ActionCommands commands = new ActionCommands(new IntervalAnnouncer(null));
+        CommandSender sender = mock(CommandSender.class);
+        when(sender.hasPermission("announcer.stop")).thenReturn(true);
+
+        commands.onCommand(sender, mock(Command.class), "aa", new String[]{"stop"});
+
+        verify(trackedTask).cancel();
+        assertTrue(IntervalAnnouncer.sending.isEmpty());
+    }
 }
