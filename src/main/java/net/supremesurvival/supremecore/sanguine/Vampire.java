@@ -10,15 +10,18 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityCombustByBlockEvent;
+import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.event.entity.EntityCombustEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
@@ -28,18 +31,21 @@ import java.util.Map;
 import java.util.UUID;
 
 public class Vampire implements Listener, CommandExecutor {
+    private static final String PLAYER_DATA_PATH = "Sanguine/playerdata.yml";
+
     private final SupremeCore plugin;
     private final Map<UUID, VampirismState> vampireStates = new HashMap<>();
 
     private FileConfiguration sanguineConfig;
-    private File moduleFile;
+    private File playerDataFile;
+    private FileConfiguration playerDataConfig;
     private BukkitTask sunTask;
 
-    private long feedIntervalMillis;
-    private double sunDamage;
-    private long sunTickInterval;
-    private String feedMessage;
-    private String starveMessage;
+    private long feedIntervalMillis = 72000L * 50L;
+    private double sunDamage = 1.0;
+    private long sunTickInterval = 40L;
+    private String feedMessage = colorize("&cYou feed on the villager's blood. The curse subsides... for now.");
+    private String starveMessage = colorize("&4Your hunger gnaws at you. The sun now burns your skin.");
 
     public Vampire(SupremeCore plugin) {
         this.plugin = plugin;
@@ -47,7 +53,6 @@ public class Vampire implements Listener, CommandExecutor {
 
     public void enable() {
         this.sanguineConfig = ConfigUtility.getModuleConfig("Sanguine");
-        this.moduleFile = new File("plugins/SupremeCore/Sanguine/config.yml");
 
         long feedIntervalMillis = Math.max(20L, sanguineConfig.getLong("feed-interval-ticks", 72000L));
         this.feedIntervalMillis = feedIntervalMillis * 50L;
@@ -98,6 +103,10 @@ public class Vampire implements Listener, CommandExecutor {
 
     @EventHandler
     public void onFeed(PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+
         Player player = event.getPlayer();
         Entity clicked = event.getRightClicked();
 
@@ -114,10 +123,8 @@ public class Vampire implements Listener, CommandExecutor {
             return;
         }
 
-        state.lastFedMillis = currentTimeMillis();
-        state.starveMessageSent = false;
+        markFed(player.getUniqueId());
         player.sendMessage(feedMessage);
-        saveStates();
     }
 
     @EventHandler
@@ -125,25 +132,21 @@ public class Vampire implements Listener, CommandExecutor {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
-        if (hasSunProtection(player)) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onSunDamage(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player player)) {
+        if (event instanceof EntityCombustByBlockEvent || event instanceof EntityCombustByEntityEvent) {
             return;
         }
-        if (event.getCause() != EntityDamageEvent.DamageCause.FIRE && event.getCause() != EntityDamageEvent.DamageCause.FIRE_TICK) {
+        if (!isVampire(player) || !hasSunProtection(player) || !isInDirectSunlight(player)) {
             return;
         }
-        if (hasSunProtection(player)) {
-            event.setCancelled(true);
-        }
+        event.setCancelled(true);
     }
 
-    private boolean hasSunProtection(Player player) {
+    boolean isVampire(Player player) {
+        VampirismState state = vampireStates.get(player.getUniqueId());
+        return state != null && state.isVampire;
+    }
+
+    boolean hasSunProtection(Player player) {
         VampirismState state = vampireStates.get(player.getUniqueId());
         return state != null && state.isVampire && !isStarving(state);
     }
@@ -153,8 +156,11 @@ public class Vampire implements Listener, CommandExecutor {
         return elapsed >= feedIntervalMillis;
     }
 
-    private boolean isInDirectSunlight(Player player) {
+    boolean isInDirectSunlight(Player player) {
         World world = player.getWorld();
+        if (world.getEnvironment() != World.Environment.NORMAL) {
+            return false;
+        }
         long time = world.getTime();
         boolean daytime = time >= 0 && time < 12300;
         if (!daytime || world.hasStorm()) {
@@ -163,23 +169,62 @@ public class Vampire implements Listener, CommandExecutor {
         return player.getLocation().getBlock().getLightFromSky() >= 12 && world.getHighestBlockYAt(player.getLocation()) <= player.getLocation().getBlockY();
     }
 
+    void curse(UUID uuid) {
+        VampirismState state = vampireStates.computeIfAbsent(uuid, id -> new VampirismState(false, 0L, false));
+        state.isVampire = true;
+        state.lastFedMillis = currentTimeMillis();
+        state.starveMessageSent = false;
+        saveStates();
+    }
+
+    void cure(UUID uuid) {
+        VampirismState state = vampireStates.computeIfAbsent(uuid, id -> new VampirismState(false, 0L, false));
+        state.isVampire = false;
+        state.lastFedMillis = currentTimeMillis();
+        state.starveMessageSent = false;
+        saveStates();
+    }
+
+    void markFed(UUID uuid) {
+        VampirismState state = vampireStates.get(uuid);
+        if (state == null) {
+            return;
+        }
+        state.lastFedMillis = currentTimeMillis();
+        state.starveMessageSent = false;
+        saveStates();
+    }
+
     private long currentTimeMillis() {
         return System.currentTimeMillis();
     }
 
     private void loadStates() {
         vampireStates.clear();
-        if (!sanguineConfig.isConfigurationSection("players")) {
+        playerDataFile = new File(plugin.getDataFolder(), PLAYER_DATA_PATH);
+        playerDataConfig = YamlConfiguration.loadConfiguration(playerDataFile);
+
+        if (playerDataConfig.isConfigurationSection("players")) {
+            readPlayersInto(playerDataConfig);
             return;
         }
 
-        for (String uuidString : sanguineConfig.getConfigurationSection("players").getKeys(false)) {
+        // Migrate any legacy players section from the module config (read-only;
+        // runtime state is persisted to playerdata.yml from now on).
+        if (sanguineConfig != null && sanguineConfig.isConfigurationSection("players")) {
+            readPlayersInto(sanguineConfig);
+            saveStates();
+        }
+    }
+
+    private void readPlayersInto(FileConfiguration source) {
+        for (String uuidString : source.getConfigurationSection("players").getKeys(false)) {
             try {
                 UUID uuid = UUID.fromString(uuidString);
                 String path = "players." + uuidString;
-                boolean isVampire = sanguineConfig.getBoolean(path + ".is-vampire", false);
-                long lastFed = sanguineConfig.getLong(path + ".last-fed-millis", 0L);
-                boolean notified = sanguineConfig.getBoolean(path + ".starve-message-sent", false);
+                boolean isVampire = source.getBoolean(path + ".is-vampire", false);
+                long lastFed = source.getLong(path + ".last-fed-millis", 0L);
+                boolean notified = source.getBoolean(path + ".starve-message-sent", false);
                 vampireStates.put(uuid, new VampirismState(isVampire, lastFed, notified));
             } catch (IllegalArgumentException ignored) {
                 // Ignore bad UUID entries.
@@ -188,28 +233,27 @@ public class Vampire implements Listener, CommandExecutor {
     }
 
     private void saveStates() {
-        sanguineConfig.set("players", null);
+        if (playerDataFile == null || playerDataConfig == null) {
+            return;
+        }
+        playerDataConfig.set("players", null);
         for (Map.Entry<UUID, VampirismState> entry : vampireStates.entrySet()) {
             String base = "players." + entry.getKey();
             VampirismState state = entry.getValue();
-            sanguineConfig.set(base + ".is-vampire", state.isVampire);
-            sanguineConfig.set(base + ".last-fed-millis", state.lastFedMillis);
-            sanguineConfig.set(base + ".starve-message-sent", state.starveMessageSent);
+            playerDataConfig.set(base + ".is-vampire", state.isVampire);
+            playerDataConfig.set(base + ".last-fed-millis", state.lastFedMillis);
+            playerDataConfig.set(base + ".starve-message-sent", state.starveMessageSent);
         }
 
         try {
-            sanguineConfig.save(moduleFile);
+            File parent = playerDataFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+            playerDataConfig.save(playerDataFile);
         } catch (IOException e) {
-            plugin.getLogger().warning("Failed to save Sanguine config: " + e.getMessage());
+            plugin.getLogger().warning("Failed to save Sanguine player data: " + e.getMessage());
         }
-    }
-
-    public void setVampire(Player player, boolean vampire) {
-        VampirismState state = vampireStates.computeIfAbsent(player.getUniqueId(), id -> new VampirismState(false, 0L, false));
-        state.isVampire = vampire;
-        state.lastFedMillis = currentTimeMillis();
-        state.starveMessageSent = false;
-        saveStates();
     }
 
     @Override
@@ -228,12 +272,12 @@ public class Vampire implements Listener, CommandExecutor {
 
         switch (sub) {
             case "curse" -> {
-                setVampire(target, true);
+                curse(target.getUniqueId());
                 target.sendMessage(colorize("&5A dark curse takes hold... you are now a vampire."));
                 sender.sendMessage(ChatColor.GREEN + target.getName() + " is now cursed with vampirism.");
             }
             case "cure" -> {
-                setVampire(target, false);
+                cure(target.getUniqueId());
                 target.sendMessage(colorize("&aThe curse is lifted. You are no longer a vampire."));
                 sender.sendMessage(ChatColor.GREEN + target.getName() + " is no longer a vampire.");
             }
@@ -249,7 +293,7 @@ public class Vampire implements Listener, CommandExecutor {
         return true;
     }
 
-    private String colorize(String msg) {
+    private static String colorize(String msg) {
         return ChatColor.translateAlternateColorCodes('&', msg);
     }
 
