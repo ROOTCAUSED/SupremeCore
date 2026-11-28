@@ -8,8 +8,8 @@ import net.supremesurvival.supremecore.commonUtils.fileHandler.ConfigUtility;
 import net.supremesurvival.supremecore.tomes.Tome;
 import net.supremesurvival.supremecore.tomes.TomeManager;
 import org.bukkit.NamespacedKey;
-import org.bukkit.block.BlockState;
-import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
+import org.bukkit.block.TileState;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -17,8 +17,10 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.Lootable;
+import org.bukkit.event.world.LootGenerateEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +30,7 @@ public class LootManager implements Listener {
     private static final String HANDLE = "Loot";
 
     private final SupremeCore plugin;
-    private final Random random = new Random();
+    private final Random random;
     private final NamespacedKey injectedKey;
 
     private double tomeChance;
@@ -37,61 +39,106 @@ public class LootManager implements Listener {
     private boolean requireLootTable;
 
     public LootManager(SupremeCore plugin) {
+        this(plugin, new NamespacedKey(plugin, "loot_injected"), new Random());
+    }
+
+    LootManager(SupremeCore plugin, NamespacedKey injectedKey, Random random) {
         this.plugin = plugin;
-        this.injectedKey = new NamespacedKey(plugin, "loot_injected");
+        this.injectedKey = injectedKey;
+        this.random = random;
     }
 
     public void enable() {
         FileConfiguration config = ConfigUtility.getModuleConfig("Loot");
-        this.tomeChance = clampChance(config.getDouble("injection.tome-chance", 0.12));
-        this.artefactChance = clampChance(config.getDouble("injection.artefact-chance", 0.04));
-        this.maxRollsPerChest = Math.max(1, config.getInt("injection.max-rolls", 1));
-        this.requireLootTable = config.getBoolean("injection.require-loot-table", true);
+        configure(
+                config.getDouble("injection.tome-chance", 0.12),
+                config.getDouble("injection.artefact-chance", 0.04),
+                config.getInt("injection.max-rolls", 1),
+                config.getBoolean("injection.require-loot-table", true));
 
         Logger.sendMessage("Loot module enabled. tomeChance=" + tomeChance + ", artefactChance=" + artefactChance,
                 Logger.LogType.INFO, HANDLE);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    void configure(double tomeChance, double artefactChance, int maxRollsPerChest, boolean requireLootTable) {
+        this.tomeChance = clampChance(tomeChance);
+        this.artefactChance = clampChance(artefactChance);
+        this.maxRollsPerChest = Math.max(1, maxRollsPerChest);
+        this.requireLootTable = requireLootTable;
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onLootGenerate(LootGenerateEvent event) {
+        if (!requireLootTable) {
+            // When require-loot-table is off, onInventoryOpen covers plain containers; the
+            // loot-generate path still handles loot-table-generated ones (this event only
+            // fires for those) and the injected flag keeps the two handlers exclusive.
+            if (!(event.getInventoryHolder() instanceof Lootable lootable)
+                    || lootable.getLootTable() == null) {
+                return;
+            }
+        }
+
+        InventoryHolder holder = event.getInventoryHolder();
+        TileState tileState = resolveTileState(holder);
+        if (tileState == null) {
+            return;
+        }
+
+        if (new LootChest(tileState, injectedKey).hasInjectedLoot()) {
+            return;
+        }
+
+        List<ItemStack> rewards = rollRewards();
+        if (!rewards.isEmpty()) {
+            event.getLoot().addAll(rewards);
+        }
+        markInjected(holder);
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onInventoryOpen(InventoryOpenEvent event) {
+        if (requireLootTable) {
+            return;
+        }
+
         if (!(event.getPlayer() instanceof Player)) {
             return;
         }
 
-        Inventory inventory = event.getInventory();
-        if (!(inventory.getHolder() instanceof Chest chest)) {
+        InventoryHolder holder = event.getInventory().getHolder();
+        TileState tileState = resolveTileState(holder);
+        if (tileState == null) {
             return;
         }
 
-        BlockState state = chest.getBlock().getState();
-        if (!(state instanceof Lootable lootable)) {
-            return;
-        }
-
-        if (requireLootTable && lootable.getLootTable() == null) {
-            return;
-        }
-
-        LootChest lootChest = new LootChest(state, injectedKey);
+        LootChest lootChest = new LootChest(tileState, injectedKey);
         if (lootChest.hasInjectedLoot()) {
             return;
         }
 
-        injectRandomLoot(inventory);
-        lootChest.markInjected();
+        List<ItemStack> rewards = rollRewards();
+
+        // Mark PDC before touching the inventory: markInjected flushes the block state,
+        // and doing it after addItem would revert the container to its snapshot and
+        // silently drop the injected items.
+        markInjected(holder);
+        Inventory inventory = event.getInventory();
+        for (ItemStack reward : rewards) {
+            inventory.addItem(reward);
+        }
     }
 
-    private void injectRandomLoot(Inventory inventory) {
+    List<ItemStack> rollRewards() {
         List<ItemStack> rewards = new ArrayList<>();
 
-        for (int i = 0; i < maxRollsPerChest; i++) {
-            if (random.nextDouble() <= tomeChance) {
+        for (int roll = 0; roll < maxRollsPerChest; roll++) {
+            if (tomeChance > 0.0 && random.nextDouble() < tomeChance) {
                 Tome tome = randomTome();
                 if (tome != null) {
                     rewards.add(tome.getItem());
                 }
-            }
-            if (random.nextDouble() <= artefactChance) {
+            } else if (artefactChance > 0.0 && random.nextDouble() < artefactChance) {
                 Artefact artefact = randomArtefact();
                 if (artefact != null) {
                     rewards.add(artefact.getItem());
@@ -99,8 +146,38 @@ public class LootManager implements Listener {
             }
         }
 
-        for (ItemStack reward : rewards) {
-            inventory.addItem(reward);
+        return rewards;
+    }
+
+    private TileState resolveTileState(InventoryHolder holder) {
+        if (holder instanceof TileState tileState) {
+            return tileState;
+        }
+        if (holder instanceof DoubleChest doubleChest) {
+            if (doubleChest.getLeftSide() instanceof TileState left) {
+                return left;
+            }
+            if (doubleChest.getRightSide() instanceof TileState right) {
+                return right;
+            }
+        }
+        return null;
+    }
+
+    private void markInjected(InventoryHolder holder) {
+        if (holder instanceof DoubleChest doubleChest) {
+            markSide(doubleChest.getLeftSide());
+            markSide(doubleChest.getRightSide());
+            return;
+        }
+        if (holder instanceof TileState tileState) {
+            new LootChest(tileState, injectedKey).markInjected();
+        }
+    }
+
+    private void markSide(InventoryHolder side) {
+        if (side instanceof TileState tileState) {
+            new LootChest(tileState, injectedKey).markInjected();
         }
     }
 
