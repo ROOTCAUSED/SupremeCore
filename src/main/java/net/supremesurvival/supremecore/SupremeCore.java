@@ -70,6 +70,7 @@ public final class SupremeCore extends JavaPlugin implements Listener {
         Morality.disable();
         vampire.disable();
         LandmarkManager.disable();
+        intervalAnnouncer.disable();
     }
 
     public void initHooks() {

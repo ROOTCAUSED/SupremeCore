@@ -8,8 +8,35 @@ softdepend: [PlaceholderAPI]
 depend: [WorldGuard]
 permissions:
   announcer.send:
-    description: send an announcement to all players.
-    default:  op
+    description: send a configured announcement to all players by index.
+    default: op
+  announcer.help:
+    description: view the Announcer help menu.
+    default: op
+  announcer.reload:
+    description: reload the Announcer configuration.
+    default: op
+  announcer.stop:
+    description: stop auto announcements.
+    default: op
+  announcer.start:
+    description: start auto announcements.
+    default: op
+  announcer.list:
+    description: list configured announcements.
+    default: op
+  announcer.add:
+    description: add an announcement.
+    default: op
+  announcer.remove:
+    description: remove a configured announcement.
+    default: op
+  announcer.announce:
+    description: send a timed announcement to all online players.
+    default: op
+  announcer.pannounce:
+    description: send a timed announcement to a specific player.
+    default: op
   tomes.retrieve:
     description: retrieves all tomes.
     default:  op

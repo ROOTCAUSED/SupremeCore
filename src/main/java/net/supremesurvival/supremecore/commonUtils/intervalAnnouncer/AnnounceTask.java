@@ -1,5 +1,6 @@
 package net.supremesurvival.supremecore.commonUtils.intervalAnnouncer;
 
+
 import java.util.Iterator;
 
 import net.supremesurvival.supremecore.commonUtils.Logger;
@@ -17,10 +18,10 @@ public class AnnounceTask implements Runnable {
 
     public void run() {
         int l = IntervalAnnouncer.announcementLength;
-        Iterator var3 = Bukkit.getServer().getOnlinePlayers().iterator();
+        Iterator<? extends Player> var3 = Bukkit.getServer().getOnlinePlayers().iterator();
 
         while(var3.hasNext()) {
-            Player p = (Player)var3.next();
+            Player p = var3.next();
             try {
                 (new PlayerMsgTask(p, this.msg, l)).runTaskTimer(this.announcer.plugin, 1L, 10L);
             } catch (IllegalStateException | IllegalArgumentException exception) {
