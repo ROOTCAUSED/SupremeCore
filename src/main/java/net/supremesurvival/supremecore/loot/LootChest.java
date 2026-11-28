@@ -24,6 +24,6 @@ public class LootChest {
 
     public void markInjected() {
         tileState.getPersistentDataContainer().set(injectedKey, PersistentDataType.BYTE, (byte) 1);
-        tileState.update(true, false);
+        tileState.update(false, false);
     }
 }
