@@ -1,0 +1,17 @@
+# Build outputs
+target/
+
+# IDE metadata
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs and runtime data
+*.log
+hs_err_pid*
