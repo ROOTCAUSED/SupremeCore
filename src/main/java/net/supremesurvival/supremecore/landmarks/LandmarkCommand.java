@@ -31,6 +31,10 @@ public class LandmarkCommand implements CommandExecutor {
         }
 
         if (args.length == 1 && args[0].equalsIgnoreCase("list")) {
+            if (!player.hasPermission("landmarks.list")) {
+                player.sendMessage(ChatColor.RED + "You do not have permission to use this command.");
+                return true;
+            }
             for (Landmark landmark : LandmarkManager.landmarkList) {
                 player.sendMessage(ChatColor.YELLOW + landmark.getTitle() + ChatColor.GRAY + " [" + landmark.getType() + "]");
             }
@@ -38,6 +42,10 @@ public class LandmarkCommand implements CommandExecutor {
         }
 
         if (args.length >= 1 && args[0].equalsIgnoreCase("discovered")) {
+            if (!player.hasPermission("landmarks.list")) {
+                player.sendMessage(ChatColor.RED + "You do not have permission to use this command.");
+                return true;
+            }
             List<String> discovered = landmarksDiscovered.getOrDefault(player.getUniqueId(), Collections.emptyList());
             if (discovered.isEmpty()) {
                 player.sendMessage(ChatColor.GRAY + "You have not discovered any landmarks yet.");
@@ -92,6 +100,10 @@ public class LandmarkCommand implements CommandExecutor {
         }
 
         if (args.length == 1 && args[0].equalsIgnoreCase("nearest")) {
+            if (!player.hasPermission("landmarks.nearest")) {
+                player.sendMessage(ChatColor.RED + "You do not have permission to use this command.");
+                return true;
+            }
             Landmark nearest = getNearestLandmark(player.getLocation(), player.getWorld().getName());
             if (nearest == null) {
                 player.sendMessage(ChatColor.GRAY + "No landmarks found in this world.");
@@ -124,7 +136,8 @@ public class LandmarkCommand implements CommandExecutor {
         double best = Double.MAX_VALUE;
         for (Landmark landmark : LandmarkManager.landmarkList) {
             if (!landmark.getWorldName().equalsIgnoreCase(worldName)) continue;
-            double dist = from.distance(toLocation(from.getWorld().getName(), landmark.getCenter(), from.getWorld().getName()));
+            BlockVector3 c = landmark.getCenter();
+            double dist = from.distance(new Location(from.getWorld(), c.getBlockX(), c.getBlockY(), c.getBlockZ()));
             if (dist < best) {
                 best = dist;
                 nearest = landmark;
@@ -135,10 +148,6 @@ public class LandmarkCommand implements CommandExecutor {
 
     private Location toLocation(Player player, BlockVector3 vec) {
         return new Location(player.getWorld(), vec.getBlockX(), vec.getBlockY(), vec.getBlockZ());
-    }
-
-    private Location toLocation(String ignored, BlockVector3 vec, String worldName) {
-        return new Location(Objects.requireNonNull(org.bukkit.Bukkit.getWorld(worldName)), vec.getBlockX(), vec.getBlockY(), vec.getBlockZ());
     }
 
     private String formatTimestamp(long ts) {

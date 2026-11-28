@@ -9,6 +9,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.*;
 
@@ -40,7 +41,7 @@ public class PlayerListeners implements Listener {
         Player player = event.getPlayer();
 
         // Ignore NPCs if Citizens is present.
-        if (Bukkit.getPluginManager().isPluginEnabled("Citizens") && CitizensAPI.getNPCRegistry().isNPC(player)) {
+        if (Bukkit.getServer() != null && Bukkit.getPluginManager().isPluginEnabled("Citizens") && CitizensAPI.getNPCRegistry().isNPC(player)) {
             return;
         }
 
@@ -57,11 +58,7 @@ public class PlayerListeners implements Listener {
         }
 
         for (Landmark landmark : landmarkList) {
-            if (!player.getWorld().getName().equalsIgnoreCase(landmark.getWorldName())) {
-                continue;
-            }
-
-            if (landmark.isDiscoveredAt(to.getBlockX(), to.getBlockY(), to.getBlockZ())) {
+            if (isInside(landmark, to)) {
                 if (!hasDiscovered(player, landmark.getID())) {
                     discoverLandmark(player, landmark);
                 }
@@ -71,8 +68,24 @@ public class PlayerListeners implements Listener {
         }
     }
 
-    private boolean isInside(Landmark landmark, Location loc) {
-        return landmark.getRegion().contains(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        playersInLandmarks.remove(event.getPlayer().getUniqueId());
+    }
+
+    static boolean isInside(Landmark landmark, Location loc) {
+        return loc != null
+                && loc.getWorld() != null
+                && loc.getWorld().getName().equalsIgnoreCase(landmark.getWorldName())
+                && landmark.isDiscoveredAt(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+    }
+
+    static boolean isTrackedInLandmark(UUID playerId) {
+        return playersInLandmarks.containsKey(playerId);
+    }
+
+    static void clearTracking() {
+        playersInLandmarks.clear();
     }
 
     public void discoverLandmark(Player player, Landmark landmark) {
