@@ -30,7 +30,7 @@ public class Artefact {
             return;
         }
 
-        String translatedName = ChatColor.translateAlternateColorCodes('&', name);
+        String translatedName = ChatColor.translateAlternateColorCodes('&', this.itemName);
         List<String> translatedLore = new ArrayList<>();
         for (String loreLine : lore) {
             translatedLore.add(ChatColor.translateAlternateColorCodes('&', loreLine));

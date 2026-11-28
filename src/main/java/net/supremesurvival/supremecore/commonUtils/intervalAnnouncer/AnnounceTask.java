@@ -23,7 +23,7 @@ public class AnnounceTask implements Runnable {
         while(var3.hasNext()) {
             Player p = var3.next();
             try {
-                (new PlayerMsgTask(p, this.msg, l)).runTaskTimer(this.announcer.plugin, 1L, 10L);
+                new PlayerMsgTask(p, this.msg, l).registerAndSchedule(this.announcer.plugin);
             } catch (IllegalStateException | IllegalArgumentException exception) {
                 Logger.sendMessage(exception.toString(), Logger.LogType.ERR, handle);
             }

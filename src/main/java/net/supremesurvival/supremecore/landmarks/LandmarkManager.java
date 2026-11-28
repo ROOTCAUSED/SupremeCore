@@ -175,13 +175,9 @@ public class LandmarkManager {
                 }
             }
             try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException moveEx) {
                 Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException moveEx) {
-                // Fall back to a direct write if the atomic move is unsupported.
-                try (InputStream in = new FileInputStream(temp)) {
-                    Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
-                temp.delete();
             }
         } catch (IOException e) {
             Logger.sendMessage(e.toString(), Logger.LogType.ERR, handle);

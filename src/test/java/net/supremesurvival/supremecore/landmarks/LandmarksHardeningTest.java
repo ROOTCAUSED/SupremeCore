@@ -72,7 +72,15 @@ class LandmarksHardeningTest {
         assertTrue(PlayerListeners.isTrackedInLandmark(playerId));
         verify(player, never()).sendTitle(contains("exited"), anyString(), anyInt(), anyInt(), anyInt());
 
-        // Quit cleans up tracking map
+        // Move 3: same-coordinate cross-world move MUST clear landmark tracking and emit exit
+        Location sameCoordsNether = new Location(nether, 13, 69, 5);
+        listeners.onPlayerMove(new PlayerMoveEvent(player, inRadius2, sameCoordsNether));
+        assertFalse(PlayerListeners.isTrackedInLandmark(playerId));
+        verify(player, times(1)).sendTitle(contains("exited"), anyString(), anyInt(), anyInt(), anyInt());
+
+        // Re-enter then quit cleans up tracking map
+        listeners.onPlayerMove(new PlayerMoveEvent(player, new Location(survival, 50, 69, 5), inRadius1));
+        assertTrue(PlayerListeners.isTrackedInLandmark(playerId));
         listeners.onPlayerQuit(new PlayerQuitEvent(player, ""));
         assertFalse(PlayerListeners.isTrackedInLandmark(playerId));
     }

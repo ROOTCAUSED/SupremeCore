@@ -190,9 +190,25 @@ public class ActionCommands implements CommandExecutor {
         return true;
     }
 
+    static String resolveAnnounceMessage(String[] args, int startIndex) {
+        if (args.length == startIndex + 1 && IntervalAnnouncer.announcements != null) {
+            try {
+                int idx = Integer.parseInt(args[startIndex]);
+                if (idx >= 0 && idx < IntervalAnnouncer.announcements.size()) {
+                    return IntervalAnnouncer.announcements.get(idx);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return joinArgs(args, startIndex);
+    }
+
     private boolean send(CommandSender s, String[] args) {
+        if (args.length >= 4 && this.isInt(args[2])) {
+            return this.pannounce(s, args);
+        }
         if (args.length < 2 || !this.isInt(args[1])) {
-            this.sms(s, "&cIncorrect usage! &b/aa send <index>");
+            this.sms(s, "&cIncorrect usage! &b/aa send <index> &7or &b/aa send <player> <seconds> <message>");
             return true;
         }
         int index = Integer.parseInt(args[1]);
@@ -210,7 +226,7 @@ public class ActionCommands implements CommandExecutor {
 
     private boolean announce(CommandSender s, String[] args) {
         if (args.length < 3 || !this.isInt(args[1])) {
-            this.sms(s, "&cIncorrect usage! &b/aa announce <seconds> <message>");
+            this.sms(s, "&cIncorrect usage! &b/aa announce <seconds> <index|message>");
             return true;
         }
         int seconds = Integer.parseInt(args[1]);
@@ -222,7 +238,7 @@ public class ActionCommands implements CommandExecutor {
             this.sms(s, "&cNo players online to announce to!");
             return true;
         }
-        String msg = joinArgs(args, 2);
+        String msg = resolveAnnounceMessage(args, 2);
         for (Player p : Bukkit.getServer().getOnlinePlayers()) {
             this.playSound(p);
             ActionAPI.sendTimedPlayerAnnouncement(this.announcer.plugin, p, msg, seconds);

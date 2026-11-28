@@ -31,8 +31,9 @@ public class PlayerListeners implements Listener {
     public void onPlayerMove(PlayerMoveEvent event) {
         if (event.getTo() == null) return;
 
-        // Ignore movement-less events.
-        if (event.getFrom().getBlockX() == event.getTo().getBlockX()
+        // Ignore movement-less events within the same world.
+        if (Objects.equals(event.getFrom().getWorld(), event.getTo().getWorld())
+                && event.getFrom().getBlockX() == event.getTo().getBlockX()
                 && event.getFrom().getBlockY() == event.getTo().getBlockY()
                 && event.getFrom().getBlockZ() == event.getTo().getBlockZ()) {
             return;

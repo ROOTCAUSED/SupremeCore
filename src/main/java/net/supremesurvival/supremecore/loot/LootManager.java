@@ -80,12 +80,12 @@ public class LootManager implements Listener {
         }
 
         InventoryHolder holder = event.getInventoryHolder();
-        TileState tileState = resolveTileState(holder);
-        if (tileState == null) {
+        org.bukkit.persistence.PersistentDataHolder dataHolder = resolveDataHolder(holder);
+        if (dataHolder == null) {
             return;
         }
 
-        if (new LootChest(tileState, injectedKey).hasInjectedLoot()) {
+        if (hasInjectedLoot(dataHolder)) {
             return;
         }
 
@@ -107,13 +107,12 @@ public class LootManager implements Listener {
         }
 
         InventoryHolder holder = event.getInventory().getHolder();
-        TileState tileState = resolveTileState(holder);
-        if (tileState == null) {
+        org.bukkit.persistence.PersistentDataHolder dataHolder = resolveDataHolder(holder);
+        if (dataHolder == null) {
             return;
         }
 
-        LootChest lootChest = new LootChest(tileState, injectedKey);
-        if (lootChest.hasInjectedLoot()) {
+        if (hasInjectedLoot(dataHolder)) {
             return;
         }
 
@@ -149,19 +148,27 @@ public class LootManager implements Listener {
         return rewards;
     }
 
-    private TileState resolveTileState(InventoryHolder holder) {
-        if (holder instanceof TileState tileState) {
-            return tileState;
+    private org.bukkit.persistence.PersistentDataHolder resolveDataHolder(InventoryHolder holder) {
+        if (holder instanceof org.bukkit.persistence.PersistentDataHolder pdh) {
+            return pdh;
         }
         if (holder instanceof DoubleChest doubleChest) {
-            if (doubleChest.getLeftSide() instanceof TileState left) {
+            if (doubleChest.getLeftSide() instanceof org.bukkit.persistence.PersistentDataHolder left) {
                 return left;
             }
-            if (doubleChest.getRightSide() instanceof TileState right) {
+            if (doubleChest.getRightSide() instanceof org.bukkit.persistence.PersistentDataHolder right) {
                 return right;
             }
         }
         return null;
+    }
+
+    private boolean hasInjectedLoot(org.bukkit.persistence.PersistentDataHolder dataHolder) {
+        if (dataHolder instanceof TileState tileState) {
+            return new LootChest(tileState, injectedKey).hasInjectedLoot();
+        }
+        Byte value = dataHolder.getPersistentDataContainer().get(injectedKey, org.bukkit.persistence.PersistentDataType.BYTE);
+        return value != null && value == (byte) 1;
     }
 
     private void markInjected(InventoryHolder holder) {
@@ -172,12 +179,16 @@ public class LootManager implements Listener {
         }
         if (holder instanceof TileState tileState) {
             new LootChest(tileState, injectedKey).markInjected();
+        } else if (holder instanceof org.bukkit.persistence.PersistentDataHolder pdh) {
+            pdh.getPersistentDataContainer().set(injectedKey, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         }
     }
 
     private void markSide(InventoryHolder side) {
         if (side instanceof TileState tileState) {
             new LootChest(tileState, injectedKey).markInjected();
+        } else if (side instanceof org.bukkit.persistence.PersistentDataHolder pdh) {
+            pdh.getPersistentDataContainer().set(injectedKey, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         }
     }
 

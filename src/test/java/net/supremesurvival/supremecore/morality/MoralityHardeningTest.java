@@ -42,4 +42,18 @@ class MoralityHardeningTest {
 
         assertEquals(before, Morality.getMorality(self));
     }
+
+    @Test
+    void setMoralityDoesNotOverflowOnExtremeValues() {
+        UUID id = UUID.randomUUID();
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(id);
+
+        Morality.setMorality(id, 16000, "seed", false);
+        Morality.setMorality(id, Integer.MIN_VALUE, "min-set", false);
+        assertEquals(-16000, Morality.getMorality(player));
+
+        Morality.setMorality(id, Integer.MAX_VALUE, "max-set", false);
+        assertEquals(16000, Morality.getMorality(player));
+    }
 }

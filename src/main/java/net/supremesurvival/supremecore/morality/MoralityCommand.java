@@ -105,8 +105,7 @@ public class MoralityCommand implements CommandExecutor, TabCompleter {
             }
 
             if (args[0].equalsIgnoreCase("set")) {
-                int current = Morality.getMorality(target);
-                Morality.adjustMorality(target.getUniqueId(), amount - current, "Admin set", true);
+                Morality.setMorality(target.getUniqueId(), amount, "Admin set", true);
             } else {
                 Morality.adjustMorality(target.getUniqueId(), amount, "Admin adjustment", true);
             }

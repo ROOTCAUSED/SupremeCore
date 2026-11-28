@@ -27,7 +27,7 @@ public class ActionAPI {
 
     public static void sendTimedPlayerAnnouncement(Plugin plugin, Player p, String msg, int seconds) {
         try {
-            (new PlayerMsgTask(p, msg, seconds)).runTaskTimer(plugin, 1L, 10L);
+            new PlayerMsgTask(p, msg, seconds).registerAndSchedule(plugin);
         } catch (IllegalStateException | IllegalArgumentException exception) {
             exception.printStackTrace();
         }

@@ -194,26 +194,10 @@ public class Morality implements Listener {
             }
             if (written) {
                 try {
+                    Files.move(tempFile.toPath(), dataFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (java.nio.file.AtomicMoveNotSupportedException e) {
                     Files.move(tempFile.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                    return;
-                } catch (IOException e) {
-                    Logger.sendMessage("Atomic move failed, falling back to direct write: " + e.getMessage(), Logger.LogType.WARN, HANDLE);
                 }
-            }
-        } catch (IOException e) {
-            Logger.sendMessage("Failed to save morality data: " + e.getMessage(), Logger.LogType.ERR, HANDLE);
-        }
-
-        // Fallback: direct write
-        try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
-                new FileOutputStream(dataFile), StandardCharsets.UTF_8))) {
-            for (MoralPlayer moralPlayer : moralPlayers.values()) {
-                writer.write(moralPlayer.getUuid().toString());
-                writer.write(":");
-                writer.write(String.valueOf(moralPlayer.getMorality()));
-                writer.write(":");
-                writer.write(String.valueOf(moralPlayer.getLastUpdatedEpochSeconds()));
-                writer.newLine();
             }
         } catch (IOException e) {
             Logger.sendMessage("Failed to save morality data: " + e.getMessage(), Logger.LogType.ERR, HANDLE);
@@ -284,6 +268,32 @@ public class Morality implements Listener {
                 || standing.equalsIgnoreCase("WRETCHED")
                 || standing.equalsIgnoreCase("DIABOLICAL")
                 || standing.equalsIgnoreCase("DEMONIC");
+    }
+
+    public static void setMorality(UUID uuid, int targetAmount, String reason, boolean notifyPlayer) {
+        MoralPlayer moralPlayer = getOrCreate(uuid);
+        applyDecay(moralPlayer);
+
+        int before = moralPlayer.getMorality();
+        int after = clamp(targetAmount);
+        int appliedDelta = after - before;
+        moralPlayer.setMorality(after);
+        moralPlayer.setLastUpdatedEpochSeconds(Instant.now().getEpochSecond());
+
+        String previousStanding = moralPlayer.getStanding();
+        updateStanding(moralPlayer, false);
+
+        Player player = null;
+        if (Bukkit.getServer() != null) {
+            player = Bukkit.getPlayer(uuid);
+        }
+        if (notifyPlayer && player != null && player.isOnline() && appliedDelta != 0) {
+            String sign = appliedDelta > 0 ? "+" : "";
+            player.sendMessage("§7[§6Morality§7] " + reason + " §8(§f" + sign + appliedDelta + "§8) §7=> §f" + after);
+            if (!previousStanding.equalsIgnoreCase(moralPlayer.getStanding())) {
+                player.sendMessage("§7[§6Morality§7] Alignment changed: §f" + pretty(previousStanding) + " §7-> §f" + pretty(moralPlayer.getStanding()));
+            }
+        }
     }
 
     public static void adjustMorality(UUID uuid, int delta, String reason, boolean notifyPlayer) {

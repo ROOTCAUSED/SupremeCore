@@ -114,4 +114,37 @@ class LootManagerTest {
         manager.onLootGenerate(event2);
         assertTrue(loot2.isEmpty());
     }
+
+    @Test
+    void injectsIntoMinecartChestPersistentDataHolder() {
+        ItemStack tomeItem = mock(ItemStack.class);
+        Tome tome = mock(Tome.class);
+        when(tome.getItem()).thenReturn(tomeItem);
+        TomeManager.tomes.add(tome);
+
+        NamespacedKey key = NamespacedKey.minecraft("loot_injected");
+        Random lowRandom = new Random() {
+            @Override
+            public double nextDouble() {
+                return 0.0;
+            }
+        };
+
+        LootManager manager = new LootManager(mock(SupremeCore.class), key, lowRandom);
+        manager.configure(1.0, 0.0, 1, true);
+
+        org.bukkit.entity.minecart.StorageMinecart cart = mock(org.bukkit.entity.minecart.StorageMinecart.class);
+        PersistentDataContainer pdc = mock(PersistentDataContainer.class);
+        when(cart.getPersistentDataContainer()).thenReturn(pdc);
+        when(pdc.get(key, PersistentDataType.BYTE)).thenReturn(null, (byte) 1);
+
+        List<ItemStack> loot = new ArrayList<>();
+        LootGenerateEvent event = mock(LootGenerateEvent.class);
+        when(event.getInventoryHolder()).thenReturn(cart);
+        when(event.getLoot()).thenReturn(loot);
+
+        manager.onLootGenerate(event);
+        assertEquals(1, loot.size());
+        verify(pdc).set(key, PersistentDataType.BYTE, (byte) 1);
+    }
 }

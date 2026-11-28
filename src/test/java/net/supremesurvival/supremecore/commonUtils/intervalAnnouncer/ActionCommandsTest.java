@@ -64,4 +64,30 @@ class ActionCommandsTest {
         assertTrue(IntervalAnnouncer.announcements.isEmpty());
         verify(announcer, never()).saveAnnouncements();
     }
+
+    @Test
+    void resolveAnnounceMessageHandlesIndexAndLiteralText() {
+        IntervalAnnouncer.announcements.add("First message");
+        assertEquals("First message", ActionCommands.resolveAnnounceMessage(new String[]{"announce", "10", "0"}, 2));
+        assertEquals("Hello world", ActionCommands.resolveAnnounceMessage(new String[]{"announce", "10", "Hello", "world"}, 2));
+    }
+
+    @Test
+    void playerMsgTaskDurationMatchesFullSecondsAndDisableCancelsTasks() {
+        PlayerMsgTask task = new PlayerMsgTask(mock(org.bukkit.entity.Player.class), "Hi", 5);
+        assertEquals(10, task.getRemainingRuns());
+
+        org.bukkit.scheduler.BukkitTask intervalTask = mock(org.bukkit.scheduler.BukkitTask.class);
+        PlayerMsgTask trackedTask = mock(PlayerMsgTask.class);
+        IntervalAnnouncer.iTask = intervalTask;
+        IntervalAnnouncer.sending = new java.util.HashMap<>();
+        IntervalAnnouncer.sending.put("Steve", trackedTask);
+
+        new IntervalAnnouncer(null).disable();
+
+        verify(intervalTask).cancel();
+        verify(trackedTask).cancel();
+        assertNull(IntervalAnnouncer.iTask);
+        assertTrue(IntervalAnnouncer.sending.isEmpty());
+    }
 }
