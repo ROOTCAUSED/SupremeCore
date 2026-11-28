@@ -63,7 +63,6 @@ commands:
     description: custom items
   Landmarks:
     description: lists landmarks
-    permission: landmarks.list
   Vampire:
     description: manage vampirism curse states
     usage: /vampire <curse|cure|status> <player>
