@@ -18,6 +18,16 @@ public class MoralityCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             if (!(sender instanceof Player player)) {
+                if (args.length >= 2) {
+                    Player target = Bukkit.getPlayerExact(args[1]);
+                    if (target == null) {
+                        sender.sendMessage("§cPlayer not found online.");
+                        return true;
+                    }
+                    sender.sendMessage("§7[§6Morality§7] §f" + target.getName() + " §7=> §f"
+                            + Morality.getMorality(target) + " §8(§f" + Morality.getMoralStanding(target) + "§8)");
+                    return true;
+                }
                 sender.sendMessage("Usage: /morality status <player>");
                 return true;
             }
@@ -25,7 +35,11 @@ public class MoralityCommand implements CommandExecutor, TabCompleter {
             Player target = player;
             if (args.length >= 2 && sender.hasPermission("morality.admin")) {
                 Player parsed = Bukkit.getPlayerExact(args[1]);
-                if (parsed != null) target = parsed;
+                if (parsed == null) {
+                    sender.sendMessage("§cPlayer not found online.");
+                    return true;
+                }
+                target = parsed;
             }
 
             sender.sendMessage("§7[§6Morality§7] §f" + target.getName() + " §7=> §f"

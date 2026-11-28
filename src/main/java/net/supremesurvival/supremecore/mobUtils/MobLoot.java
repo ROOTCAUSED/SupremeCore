@@ -14,8 +14,6 @@ import java.util.Iterator;
 //This class does NOT check if the killer was an instance of a player to also remove gold from non player killed mob drops.
 
 public class MobLoot implements Listener {
-public ItemStack item;
-public Material loot;
     @EventHandler
     public void mobDeath(EntityDeathEvent event){
         //this checks all mob deaths (not just those killed by players) by design, this is to prevent natural death mob farms.
@@ -30,11 +28,12 @@ public Material loot;
     public void checkLoot(EntityDeathEvent event){
         Iterator<ItemStack> iter = event.getDrops().iterator();
         while (iter.hasNext()){
-            item = iter.next();
-            loot = item.getType();
-            if(loot.equals(Material.GOLD_INGOT) || loot.equals(Material.GOLD_NUGGET) || loot.equals(Material.GOLDEN_SWORD)){
+            ItemStack item = iter.next();
+            if (item == null) continue;
+            Material loot = item.getType();
+            if (loot == Material.GOLD_INGOT || loot == Material.GOLD_NUGGET || loot == Material.GOLDEN_SWORD){
                 iter.remove();
             }
-            }
+        }
     }
 }

@@ -2,6 +2,7 @@ package net.supremesurvival.supremecore.mobUtils;
 import net.supremesurvival.supremecore.commonUtils.Logger;
 import org.bukkit.ChatColor;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -19,17 +20,18 @@ public class HorseInfo implements CommandExecutor {
                     LivingEntity playerMount = (LivingEntity) player.getVehicle();
                     AbstractHorse playerHorse = (AbstractHorse) playerMount;
                     String name = playerHorse.getName();
-                    double movementSpeed = playerHorse.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED).getBaseValue();
+                    AttributeInstance speedAttribute = playerHorse.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
+                    double movementSpeed = (speedAttribute != null) ? speedAttribute.getBaseValue() : 0.0;
                     double health = playerHorse.getHealth();
                     String ownerName;
                     if (playerHorse.getOwner() != null){
-                        ownerName = playerHorse.getOwner().getName();
+                        ownerName = playerHorse.getOwner().getName() != null ? playerHorse.getOwner().getName() : "Unknown";
                     }else{
                         ownerName = "Nobody";
                     }
-                    double maxhealth = playerHorse.getAttribute(Attribute.GENERIC_MAX_HEALTH).getBaseValue();
+                    AttributeInstance maxHealthAttribute = playerHorse.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+                    double maxhealth = (maxHealthAttribute != null) ? maxHealthAttribute.getBaseValue() : 0.0;
                     double jumpStrength = playerHorse.getJumpStrength();
-                    playerHorse.getAttribute(Attribute.GENERIC_MOVEMENT_SPEED);
                     player.sendMessage(ChatColor.GRAY + "[" + ChatColor.GOLD + "--------------" + ChatColor.GRAY +"]" + ChatColor.YELLOW + "\nHorse Name: " + ChatColor.GRAY + name + ChatColor.YELLOW + "\nJump Strength: " + ChatColor.GRAY + df.format(jumpStrength) + ChatColor.YELLOW +  "\nSpeed: " + ChatColor.GRAY + df.format(movementSpeed) + ChatColor.YELLOW +  "\nHealth: " + ChatColor.GRAY + df.format(health) + "/"+ maxhealth + ChatColor.GRAY + ChatColor.YELLOW + "\nTamed by: " + ChatColor.GRAY + ownerName + "\n[" + ChatColor.GOLD + "--------------" + ChatColor.GRAY +"]");
                     return true;
                 }else {
@@ -41,6 +43,7 @@ public class HorseInfo implements CommandExecutor {
                 return true;
             }
         }
+        sender.sendMessage("Horseinfo can only be run by a player on horseback.");
         Logger.sendMessage("Horseinfo can only be run by a player on horseback.", Logger.LogType.INFO, "HorseInfo");
         return true;
     }
