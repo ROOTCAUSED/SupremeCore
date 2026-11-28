@@ -23,16 +23,14 @@ public class PlayerMsgTask extends BukkitRunnable {
 
     public void run() {
         if (IntervalAnnouncer.sending == null) {
-            IntervalAnnouncer.sending = new HashMap();
+            IntervalAnnouncer.sending = new HashMap<>();
         }
 
-        if (this.p == null) {
-            if (this.name != null) {
-                IntervalAnnouncer.sending.remove(this.name);
-            }
-
+        if (this.p == null || !this.p.isOnline()) {
+            IntervalAnnouncer.sending.remove(this.name);
             this.cancel();
         } else if (IntervalAnnouncer.minechat != null && IntervalAnnouncer.minechat.contains(this.name)) {
+            IntervalAnnouncer.sending.remove(this.name);
             this.cancel();
         } else {
             if (this.first) {
@@ -56,4 +54,3 @@ public class PlayerMsgTask extends BukkitRunnable {
         }
     }
 }
-
