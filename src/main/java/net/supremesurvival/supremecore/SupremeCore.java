@@ -54,8 +54,9 @@ public final class SupremeCore extends JavaPlugin implements Listener {
         this.getCommand("Landmarks").setExecutor(new LandmarkCommand());
         this.getCommand("Vampire").setExecutor(vampire);
         this.getCommand("RealEstate").setExecutor(new RealEstateCommand());
-        this.getCommand("Morality").setExecutor(new MoralityCommand());
-        this.getCommand("Morality").setTabCompleter(new MoralityCommand());
+        MoralityCommand moralityCommand = new MoralityCommand();
+        this.getCommand("Morality").setExecutor(moralityCommand);
+        this.getCommand("Morality").setTabCompleter(moralityCommand);
         Morality.enable();
         this.getServer().getPluginManager().registerEvents(new Morality(), this);
         this.getServer().getPluginManager().registerEvents(vampire, this);
