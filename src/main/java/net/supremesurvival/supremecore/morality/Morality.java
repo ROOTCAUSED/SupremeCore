@@ -20,6 +20,9 @@ import org.bukkit.event.raid.RaidFinishEvent;
 import org.bukkit.event.raid.RaidTriggerEvent;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.*;
 
@@ -38,8 +41,13 @@ public class Morality implements Listener {
     private static boolean decayEnabled = true;
     private static int decayPointsPerDay = 25;
 
+    private static boolean placeholderRegistered = false;
+
     public static void enable() {
-        SupremePlaceholder.register();
+        if (!placeholderRegistered) {
+            SupremePlaceholder.register();
+            placeholderRegistered = true;
+        }
         moralityConfig = ConfigUtility.getModuleConfig("Morality");
 
         loadBounds();
@@ -59,6 +67,7 @@ public class Morality implements Listener {
 
     public static void reload() {
         saveData();
+        moralityConfig = ConfigUtility.reloadModuleConfig("Morality");
         enable();
     }
 
@@ -162,8 +171,42 @@ public class Morality implements Listener {
 
     private static void saveData() {
         if (dataFile == null) return;
+        File parent = dataFile.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            Logger.sendMessage("Failed to create morality data directory: " + parent.getPath(), Logger.LogType.ERR, HANDLE);
+            return;
+        }
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(dataFile))) {
+        try {
+            boolean written = false;
+            File tempFile = new File(parent, dataFile.getName() + ".tmp");
+            try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
+                    new FileOutputStream(tempFile), StandardCharsets.UTF_8))) {
+                for (MoralPlayer moralPlayer : moralPlayers.values()) {
+                    writer.write(moralPlayer.getUuid().toString());
+                    writer.write(":");
+                    writer.write(String.valueOf(moralPlayer.getMorality()));
+                    writer.write(":");
+                    writer.write(String.valueOf(moralPlayer.getLastUpdatedEpochSeconds()));
+                    writer.newLine();
+                }
+                written = true;
+            }
+            if (written) {
+                try {
+                    Files.move(tempFile.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    return;
+                } catch (IOException e) {
+                    Logger.sendMessage("Atomic move failed, falling back to direct write: " + e.getMessage(), Logger.LogType.WARN, HANDLE);
+                }
+            }
+        } catch (IOException e) {
+            Logger.sendMessage("Failed to save morality data: " + e.getMessage(), Logger.LogType.ERR, HANDLE);
+        }
+
+        // Fallback: direct write
+        try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
+                new FileOutputStream(dataFile), StandardCharsets.UTF_8))) {
             for (MoralPlayer moralPlayer : moralPlayers.values()) {
                 writer.write(moralPlayer.getUuid().toString());
                 writer.write(":");
@@ -215,7 +258,7 @@ public class Morality implements Listener {
     public void onPlayerKill(PlayerDeathEvent event) {
         Player victim = event.getEntity();
         Player killer = victim.getKiller();
-        if (killer == null) return;
+        if (killer == null || killer.getUniqueId().equals(victim.getUniqueId())) return;
 
         MoralPlayer victimData = getOrCreate(victim.getUniqueId());
         String victimStanding = victimData.getStanding();
@@ -248,14 +291,18 @@ public class Morality implements Listener {
         applyDecay(moralPlayer);
 
         int before = moralPlayer.getMorality();
-        int after = clamp(before + delta);
+        long raw = (long) before + (long) delta;
+        int after = (int) Math.max(minMorality, Math.min(maxMorality, raw));
         moralPlayer.setMorality(after);
         moralPlayer.setLastUpdatedEpochSeconds(Instant.now().getEpochSecond());
 
         String previousStanding = moralPlayer.getStanding();
-        updateStanding(moralPlayer, notifyPlayer);
+        updateStanding(moralPlayer, false);
 
-        Player player = Bukkit.getPlayer(uuid);
+        Player player = null;
+        if (Bukkit.getServer() != null) {
+            player = Bukkit.getPlayer(uuid);
+        }
         if (notifyPlayer && player != null && player.isOnline() && delta != 0) {
             String sign = delta > 0 ? "+" : "";
             player.sendMessage("§7[§6Morality§7] " + reason + " §8(§f" + sign + delta + "§8) §7=> §f" + after);
@@ -273,9 +320,10 @@ public class Morality implements Listener {
         if (elapsedSeconds < 86400) return;
 
         long days = elapsedSeconds / 86400;
-        int decayAmount = (int) (days * decayPointsPerDay);
-
         int morality = moralPlayer.getMorality();
+        long decayLong = Math.min((long) Math.abs(morality), days * (long) decayPointsPerDay);
+        int decayAmount = (int) decayLong;
+
         if (morality > 0) {
             morality = Math.max(0, morality - decayAmount);
         } else if (morality < 0) {
@@ -309,6 +357,9 @@ public class Morality implements Listener {
     }
 
     private static String resolveStanding(int morality) {
+        if (boundsMap.isEmpty()) {
+            return "NEUTRAL";
+        }
         Map.Entry<Integer, String> entry = boundsMap.floorEntry(morality);
         if (entry == null) {
             return boundsMap.firstEntry().getValue();

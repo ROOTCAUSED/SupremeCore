@@ -58,7 +58,6 @@ commands:
     aliases: [aa]
   Tomes:
     description: manages custom tomes
-    permission: tomes.retrieve
   Artefacts:
     description: custom items
   Landmarks:

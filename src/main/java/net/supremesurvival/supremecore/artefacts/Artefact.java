@@ -21,8 +21,8 @@ public class Artefact {
 
     public Artefact(ItemStack itemStack, List<String> loreList, String name, String rarityValue, int damage) {
         this.item = itemStack;
-        this.itemName = name;
-        this.lore = loreList;
+        this.itemName = (name != null) ? name : "";
+        this.lore = (loreList != null) ? loreList : new ArrayList<>();
         this.rarity = rarityValue;
 
         ItemMeta itemMeta = item.getItemMeta();

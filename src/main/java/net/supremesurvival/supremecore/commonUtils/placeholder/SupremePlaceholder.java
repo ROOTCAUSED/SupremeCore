@@ -22,6 +22,9 @@ public class SupremePlaceholder {
             case "morality" -> String.valueOf(Morality.getMorality(player));
             case "standing" -> {
                 String standingString = Morality.getMoralStanding(player);
+                if (standingString == null || standingString.isEmpty()) {
+                    yield "Neutral";
+                }
                 standingString = standingString.substring(0, 1).toUpperCase() + standingString.substring(1).toLowerCase();
                 yield standingString;
             }

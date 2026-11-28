@@ -1,5 +1,6 @@
 package net.supremesurvival.supremecore.tomes;
 
+import net.supremesurvival.supremecore.commonUtils.fileHandler.ConfigUtility;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -16,6 +17,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class TomesCommand implements CommandExecutor {
@@ -32,7 +34,7 @@ public class TomesCommand implements CommandExecutor {
             return true;
         }
 
-        File configFile = new File("plugins/SupremeCore/Tomes/config.yml");
+        File configFile = ConfigUtility.getModuleConfigFile("Tomes");
         FileConfiguration config = YamlConfiguration.loadConfiguration(configFile);
 
         if (args.length == 1 && args[0].equalsIgnoreCase("retrieve")) {
@@ -41,11 +43,19 @@ public class TomesCommand implements CommandExecutor {
                 return true;
             }
 
+            int overflowCount = 0;
             for (Tome tome : TomeManager.tomes) {
-                player.getInventory().addItem(tome.getItem());
+                Map<Integer, ItemStack> overflow = player.getInventory().addItem(tome.getItem());
+                for (ItemStack leftover : overflow.values()) {
+                    player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+                    overflowCount++;
+                }
             }
 
             player.sendMessage("Retrieved " + TomeManager.tomes.size() + " tome(s).");
+            if (overflowCount > 0) {
+                player.sendMessage("Inventory full — dropped " + overflowCount + " tome(s) at your feet.");
+            }
             return true;
         }
 
@@ -120,6 +130,7 @@ public class TomesCommand implements CommandExecutor {
                 return true;
             }
 
+            ConfigUtility.reloadModuleConfig("Tomes");
             TomeManager.enable();
             player.sendMessage("Added tome '" + title + "' as key '" + key + "' and reloaded TomeManager.");
             return true;
@@ -132,6 +143,10 @@ public class TomesCommand implements CommandExecutor {
             }
 
             String key = sanitizeKey(args[1]);
+            if (key.isEmpty()) {
+                player.sendMessage("Invalid key. Use: /tomes remove <key>");
+                return true;
+            }
             String basePath = "Tomes." + key;
             if (!config.contains(basePath)) {
                 player.sendMessage("No tome found with key '" + key + "'.");
@@ -146,6 +161,7 @@ public class TomesCommand implements CommandExecutor {
                 return true;
             }
 
+            ConfigUtility.reloadModuleConfig("Tomes");
             TomeManager.enable();
             player.sendMessage("Removed tome with key '" + key + "' and reloaded TomeManager.");
             return true;

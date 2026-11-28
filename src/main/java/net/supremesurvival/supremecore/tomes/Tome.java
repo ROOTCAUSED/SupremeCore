@@ -5,6 +5,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.map.MapFont;
 import org.bukkit.map.MinecraftFont;
 
 import java.util.ArrayList;
@@ -31,8 +32,9 @@ public class Tome {
         this.tomeMeta.setTitle(title);
         addPages(getPages(message), preamble);
 
+        List<String> safeLore = (lore != null) ? lore : List.of();
         List<String> tempLore = new ArrayList<>();
-        for (String loreLine : lore) {
+        for (String loreLine : safeLore) {
             tempLore.add(ChatColor.translateAlternateColorCodes('&', loreLine));
         }
         this.tomeMeta.setLore(tempLore);
@@ -60,7 +62,7 @@ public class Tome {
         }
     }
 
-    private static List<String> getPages(String rawText) {
+    static List<String> getPages(String rawText) {
         if (rawText == null) {
             rawText = "";
         }
@@ -86,44 +88,56 @@ public class Tome {
         final MinecraftFont font = new MinecraftFont();
         final int maxLineWidth = font.getWidth("LLLLLLLLLLLLLLLLLLL"); // ~113px
         List<String> lines = new ArrayList<>();
-        try {
-            for (String section : rawText.split("\n")) {
-                if (section.equals("")) {
-                    lines.add("\n");
-                } else {
-                    String[] words = ChatColor.stripColor(section).split(" ");
-                    String line = "";
-                    for (String word : words) {
-                        if (line.isEmpty()) {
-                            line = word;
-                            continue;
-                        }
-                        int spaces = 0;
-                        if (font.getWidth(" ") == 2) {
-                            spaces = 1;
-                            for (int i = 0; i < line.length(); ++i) {
-                                if (line.charAt(i) == ' ') {
-                                    spaces++;
-                                }
+        for (String section : rawText.split("\n")) {
+            if (section.equals("")) {
+                lines.add("\n");
+            } else {
+                String[] words = ChatColor.stripColor(section).split(" ");
+                String line = "";
+                for (String word : words) {
+                    if (line.isEmpty()) {
+                        line = word;
+                        continue;
+                    }
+                    int spaces = 0;
+                    if (font.getWidth(" ") == 2) {
+                        spaces = 1;
+                        for (int i = 0; i < line.length(); ++i) {
+                            if (line.charAt(i) == ' ') {
+                                spaces++;
                             }
                         }
-                        if (font.getWidth(line + " " + word) + spaces > maxLineWidth) {
-                            lines.add(line + '\n');
-                            line = word;
-                            continue;
-                        }
+                    }
+                    if (measureWidth(font, line + " " + word) + spaces > maxLineWidth) {
+                        lines.add(line + '\n');
+                        line = word;
+                        continue;
+                    }
 
-                        line += " " + word;
-                    }
-                    if (!line.equals("")) {
-                        lines.add(line + "\n");
-                    }
+                    line += " " + word;
+                }
+                if (!line.equals("")) {
+                    lines.add(line + "\n");
                 }
             }
-        } catch (IllegalArgumentException exception) {
-            lines.clear();
-            Logger.sendMessage(exception.toString(), Logger.LogType.INFO, handle);
         }
         return lines;
+    }
+
+    // Measures rendered width without throwing on characters missing from the
+    // Minecraft font (curly quotes, em-dashes, accented letters, emoji, ...);
+    // unknown characters fall back to a conservative 6px width.
+    private static int measureWidth(MinecraftFont font, String text) {
+        int width = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            MapFont.CharacterSprite sprite = font.getChar(c);
+            if (sprite != null) {
+                width += sprite.getWidth() + 1;
+            } else {
+                width += 6;
+            }
+        }
+        return width;
     }
 }
